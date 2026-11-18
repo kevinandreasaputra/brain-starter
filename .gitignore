@@ -1,0 +1,80 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Databases & Runtime State (rebuilt automatically via `brain reindex`)
+*.db
+*.db-wal
+*.db-shm
+storage/*.db*
+storage/cdp.json
+
+# Logs & Temporary Runtime Files
+storage/logs/
+storage/journal/
+storage/tmp/
+# Shared-browser runtime state (ephemeral: 0-byte locks + activity stamp)
+storage/cdp.activity
+storage/cdp.lock
+storage/cdp.reaper.lock
+# CATATAN: storage/checkpoints/*.json SENGAJA di-track agar `brain checkpoint load`
+# bisa dipakai lintas mesin (repo private). Jangan di-ignore lagi.
+
+# CRITICAL SECURITY & PRIVACY: WhatsApp Keys & Chat Store
+store/
+storage/whatsapp/
+
+# Chrome / Browser Profile (Cookies, History, Web Cache)
+storage/browser-profile/
+
+# Raw Large Binary Downloads (Extracted Markdown is safely kept in vault/academic)
+storage/downloads/
+
+# Model weights (whisper.cpp ggml, etc.) — re-downloadable, too big for git
+storage/models/
+
+# Media Recon bundle cache (downloaded media + frames; re-fetchable from the URL)
+storage/media_recon/
+
+# macOS & Editor artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.vscode/
+.idea/
+
+# Compiled router binaries
+ai-router/bin/
+
+# Wordcraft binaries and tarballs
+tools/artcraft/
+
+# Secrets (SSO/credentials) — never commit
+storage/secrets/
+storage/*_credentials*.json
+storage/*_token*.json
+storage/*_tokens/
+storage/*_session*.json
+storage/*_account*.txt
+# browser cookies are live credentials (someone's logged-in session): never commit
+storage/cookies.txt
+storage/*cookie*.txt
+storage/*cookie*.json
+cookies.txt
+
+# Third-party / external engines (heavy binaries, nested git repos, venvs)
+engines/
+
+# Archive
+archive/
+
+
+# Render outputs — terlalu besar untuk GitHub (>100MB hard limit), file tetap ada di disk
+projects/*/out/

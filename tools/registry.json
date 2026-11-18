@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "updated_at": "2026-11-18",
+  "tools": [
+    {
+      "name": "cdp_manager",
+      "description": "Shared headless Chrome/Chromium manager over the DevTools protocol: start or reuse one browser, list/open/close tabs, evaluate JavaScript, and `capture` a page's network traffic (Tier 2: enables Network events before navigating, lists responses, pulls JSON/graphql bodies). Includes a stdlib WebSocket client; no pip packages. Queue discipline: every CLI path (open/eval/capture) takes an exclusive cdp_lease (flock on storage/cdp.lock, holder recorded in storage/cdp.json); the idle reaper only stops the browser when there is no lease, no recent CDP activity (storage/cdp.activity) and no non-blank tab open, so another agent's work is never killed for RAM; one reaper per port (singleton); `stop` refuses while tabs are open unless --force.",
+      "usage": "python3 tools/cdp_manager.py ensure|status|tabs|open --url URL|eval --expr JS|capture --url URL --seconds N [--match RE] [--out F]|stop [--force]",
+      "entry": "tools/cdp_manager.py",
+      "keywords": [
+        "browser",
+        "cdp",
+        "chromium",
+        "dom",
+        "headless",
+        "javascript",
+        "lease",
+        "network-capture",
+        "queue",
+        "reaper",
+        "scraping",
+        "tier2"
+      ],
+      "source": "brain base tools",
+      "license": "MIT (brain workspace)",
+      "created_at": "2026-10-22T00:00:00Z"
+    },
+    {
+      "name": "deep_research",
+      "description": "Web research without API keys: search via Bing with DuckDuckGo fallback, convert HTML pages to clean markdown, and optionally save the digest into the vault so FTS5 can find it later.",
+      "usage": "python3 tools/deep_research.py search QUERY|fetch URL|extract --file HTML|research QUERY --save",
+      "entry": "tools/deep_research.py",
+      "keywords": [
+        "research",
+        "web",
+        "search",
+        "bing",
+        "duckduckgo",
+        "markdown",
+        "vault"
+      ],
+      "source": "brain base tools",
+      "license": "MIT (brain workspace)",
+      "created_at": "2026-10-22T00:00:00Z"
+    },
+    {
+      "name": "repo_to_tool",
+      "description": "Turn a GitHub repo or local folder into a registered brain tool: vendor a snapshot, detect language/entrypoints/dependencies/license, generate a small CLI wrapper plus SKILL.md, update tools/registry.json and reindex FTS5.",
+      "usage": "python3 tools/repo_to_tool.py --repo URL|--path DIR --name NAME [--dry-run] [--force]",
+      "entry": "tools/repo_to_tool.py",
+      "keywords": [
+        "repo",
+        "github",
+        "vendor",
+        "wrapper",
+        "generate",
+        "tool",
+        "license"
+      ],
+      "source": "brain base tools",
+      "license": "MIT (brain workspace)",
+      "created_at": "2026-10-22T00:00:00Z"
+    },
+    {
+      "name": "websearch",
+      "description": "Python tool vendored from https://github.com/ChHsiching/agent-web-search · entry scripts/smoke_test.py",
+      "usage": "python3 tools/websearch.py info|analyze|run -- <args>",
+      "entry": "tools/websearch.py",
+      "keywords": [
+        "python",
+        "generated",
+        "repo",
+        "mcp",
+        "ddgs",
+        "readability-lxml",
+        "httpx",
+        "anyio"
+      ],
+      "source": "https://github.com/ChHsiching/agent-web-search",
+      "license": "GPL-3.0",
+      "created_at": "2026-10-22T06:07:52Z"
+    },
+    {
+      "name": "vault_doctor",
+      "description": "Memory hygiene scanner brain: laporan kesehatan vault + FTS index + registry + checkpoint (struktur tak dikenal, file kegedean/pecahan, duplikat konten/judul, drift index md-vs-FTS, entry registry hilang, checkpoint basi, file 180 hari belum tersentuh). Cadence: mingguan.",
+      "usage": "python3 tools/vault_doctor.py [--json] [--reindex] [--strict]",
+      "entry": "tools/vault_doctor.py",
+      "keywords": [
+        "hygiene",
+        "vault",
+        "dedup",
+        "duplicate",
+        "drift",
+        "reindex",
+        "retention",
+        "stale",
+        "checkpoint",
+        "audit",
+        "fts5",
+        "health",
+        "doctor"
+      ],
+      "source": "brain base tools",
+      "license": "MIT (brain workspace)",
+      "created_at": "2026-10-29T10:15:00Z"
+    },
+    {
+      "name": "git_sync",
+      "description": "Secret-scan + commit rutin untuk workspace brain: baca git status, scan pola rahasia (sk-, AIza, ghp_, private key, JWT, password=), keluarkan file tersangka dari stage, commit sisa dengan pesan bertanda tanggal (atas per-folder), opt-in --push. Tidak menyentuh path yang sudah .gitignore (storage/journal, *.db, browser-profile).",
+      "usage": "python3 tools/git_sync.py [--dry-run] [--push] [-m 'pesan'] [--allow-secret]",
+      "entry": "tools/git_sync.py",
+      "keywords": [
+        "git",
+        "commit",
+        "sync",
+        "secret",
+        "scanner",
+        "leak",
+        "backup",
+        "revision",
+        "push",
+        "ritual",
+        "version control"
+      ],
+      "source": "brain base tools",
+      "license": "MIT (brain workspace)",
+      "created_at": "2026-10-29T10:15:00Z"
+    }
+  ]
+}

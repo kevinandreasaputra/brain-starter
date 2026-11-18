@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>brain · pixel office</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --sub: #8b949e;
+    --idle: #7d8590;
+    --working: #3fb950;
+    --paused: #f0883e;
+    --waiting: #58a6ff;
+    --error: #f85149;
+    --font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+  header {
+    height: 44px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 16px;
+    font-size: 12px;
+    z-index: 50;
+  }
+  .brand { font-weight: 700; color: #fff; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
+  .brand .tag { background: #238636; color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  .stat { color: var(--sub); display: flex; align-items: center; gap: 6px; }
+  .stat strong { color: var(--text); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--working); box-shadow: 0 0 6px rgba(63,185,80,0.6); }
+  .dot.warn { background: var(--paused); box-shadow: 0 0 6px rgba(240,136,62,0.6); }
+  .dot.crit { background: var(--error); box-shadow: 0 0 6px rgba(248,81,73,0.6); }
+  .dot.idle { background: var(--idle); }
+  .spacer { flex: 1; }
+  .badge { background: #21262d; border: 1px solid var(--border); padding: 2px 8px; border-radius: 4px; color: var(--sub); font-size: 11px; }
+  .btn-toggle { background: #21262d; color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; font-family: inherit; }
+  .btn-toggle:hover { background: #30363d; border-color: #8b949e; }
+
+  main { flex: 1; display: flex; position: relative; overflow: hidden; }
+
+  /* Office container */
+  #office-viewport {
+    flex: 1;
+    position: relative;
+    background: #08090d;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #office-room {
+    position: relative;
+    width: 100%;
+    max-width: 1100px;
+    aspect-ratio: 1508 / 1126;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    image-rendering: pixelated;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    border-radius: 6px;
+    overflow: visible;
+  }
+
+  /* Furniture items */
+  .furniture-item {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    user-select: none;
+  }
+  .furniture-item.clickable {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .furniture-item img {
+    display: block;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+    transition: filter 0.15s;
+  }
+  .furniture-item.clickable:hover img {
+    filter: drop-shadow(0 0 8px rgba(88,166,255,0.7)) drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+  }
+
+  /* Characters */
+  .character {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.05s linear;
+  }
+  .char-shadow {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 26px;
+    height: 8px;
+    background: rgba(0,0,0,0.45);
+    border-radius: 50%;
+    z-index: 1;
+  }
+  .char-sprite {
+    position: relative;
+    display: block;
+    height: 74px;
+    width: auto;
+    image-rendering: pixelated;
+    z-index: 2;
+    filter: drop-shadow(0 0 1px #000);
+  }
+  .character:hover .char-sprite, .character.selected .char-sprite {
+    filter: drop-shadow(0 0 8px rgba(88,166,255,0.9)) drop-shadow(0 0 1px #000);
+  }
+
+  /* Small Indonesian name label below character */
+  .char-nametag {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translate(-50%, -1px);
+    background: rgba(14, 17, 23, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 10;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.8);
+    letter-spacing: 0.3px;
+  }
+  .char-nametag .tag-role {
+    color: var(--sub);
+    font-weight: 400;
+    font-size: 8px;
+    margin-left: 3px;
+  }
+
+  /* Effect bubbles floating above head */
+  .bubble-container {
+    position: absolute;
+    bottom: 84px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 120;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .effect-img {
+    height: 24px;
+    width: auto;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+    animation: bubbleBob 1.6s ease-in-out infinite;
+  }
+  @keyframes bubbleBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  .speech-pill {
+    background: rgba(22,27,34,0.95);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+  }
+  .speech-pill.working {
+    border-color: #3fb950;
+    color: #3fb950;
+    background: rgba(13,23,18,0.95);
+  }
+  .speech-pill.review {
+    border-color: #58a6ff;
+    color: #58a6ff;
+    background: rgba(13,24,38,0.95);
+    animation: reviewPulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes reviewPulse {
+    0% { transform: scale(1); box-shadow: 0 0 6px rgba(88,166,255,0.4); }
+    100% { transform: scale(1.06); box-shadow: 0 0 14px rgba(88,166,255,0.8); }
+  }
+  .speech-pill.paused {
+    border-color: #f0883e;
+    color: #f0883e;
+    background: rgba(30,19,10,0.95);
+  }
+
+  /* Character animations */
+  .char-sway {
+    animation: walkSway 0.4s ease-in-out infinite alternate;
+  }
+  @keyframes walkSway {
+    0% { transform: rotate(-2deg) translateY(0); }
+    100% { transform: rotate(2deg) translateY(-2px); }
+  }
+  .char-typing {
+    animation: typingShake 0.15s ease-in-out infinite alternate;
+  }
+  @keyframes typingShake {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-1.5px); }
+  }
+
+  /* Sidebar */
+  aside {
+    width: 320px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    z-index: 40;
+  }
+  .section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--sub); margin-bottom: 8px; }
+
+  .emp-card {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .emp-card:hover, .emp-card.selected { border-color: #58a6ff; background: #161b22; }
+  .emp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .emp-name { font-weight: 600; color: #fff; }
+  .emp-role { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emp-task { font-size: 11px; color: #58a6ff; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emp-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .btn {
+    background: #21262d;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .btn:hover { background: #30363d; border-color: #8b949e; }
+  .btn.danger:hover { background: #b62324; border-color: #f85149; color: #fff; }
+
+  .status-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .status-pill.IDLE { background: #21262d; color: var(--idle); }
+  .status-pill.WORKING { background: rgba(63,185,80,0.2); color: var(--working); border: 1px solid rgba(63,185,80,0.4); }
+  .status-pill.PAUSED_RAM { background: rgba(240,136,62,0.2); color: var(--paused); border: 1px solid rgba(240,136,62,0.4); }
+  .status-pill.WAITING_REVIEW { background: rgba(88,166,255,0.2); color: var(--waiting); border: 1px solid rgba(88,166,255,0.4); }
+  .status-pill.ERROR { background: rgba(248,81,73,0.2); color: var(--error); border: 1px solid rgba(248,81,73,0.4); }
+
+  .pipeline-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 12px;
+    border-bottom: 1px dashed #21262d;
+  }
+  .step-num { color: var(--sub); width: 14px; text-align: right; }
+  .step-emp { color: #fff; font-weight: 600; }
+  .step-status { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 600; }
+  .step-status.APPROVED { background: rgba(63,185,80,0.15); color: var(--working); border: 1px solid rgba(63,185,80,0.4); }
+  .step-status.RUNNING { background: rgba(88,166,255,0.15); color: var(--waiting); border: 1px solid rgba(88,166,255,0.4); }
+  .step-status.WAITING_REVIEW { background: rgba(240,136,62,0.15); color: var(--paused); border: 1px solid rgba(240,136,62,0.4); }
+  .step-status.PENDING, .step-status.QUEUED { background: #21262d; color: var(--sub); }
+
+  .event-item { font-size: 11px; color: var(--sub); padding: 4px 0; border-bottom: 1px solid #1c2128; }
+  .event-item strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>BRAIN OFFICE</span>
+    <span class="tag">PHASE 5</span>
+  </div>
+  <div class="stat">
+    <span id="gov-dot" class="dot idle"></span>
+    <span id="gov-ram">RAM --%</span>
+  </div>
+  <div class="stat">
+    <span id="gov-line" style="color:var(--sub)">connecting...</span>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn-toggle" id="mode-toggle">🌙 Night Mode</button>
+  <div class="badge" id="clock">--:--:--</div>
+  <div class="badge" id="sse-badge">SSE: off</div>
+</header>
+
+<main>
+  <div id="office-viewport">
+    <canvas id="canvas-overlay" style="display:none"></canvas>
+    <div id="office-room">
+      <!-- Furniture and Characters injected dynamically -->
+    </div>
+  </div>
+
+  <aside>
+    <div class="section">
+      <div class="section-title">Active pipeline</div>
+      <div id="pipeline-box" style="color:var(--sub);font-size:12px">no pipeline</div>
+    </div>
+
+    <div class="section" style="flex:1">
+      <div class="section-title">Employees (<span id="emp-count">0</span>)</div>
+      <div id="emp-list"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Latest events</div>
+      <div id="event-list"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+// --- Coordinate System & Waypoints from Claude-Office (rooms.ts) --------
+const ROOM_ASSETS = {
+  day: "/assets/rooms/office-day.png",
+  night: "/assets/rooms/office-night.png",
+};
+
+const FURNITURE = [
+  // Desk cluster - back
+  { id: 'desk-1a', src: '/assets/furniture/standing-desk-left-rear.png', x: 42.4, y: 50.4, h: 96 },
+  { id: 'desk-1b', src: '/assets/furniture/standing-desk-left-front.png', x: 46.7, y: 53.0, h: 98 },
+  { id: 'desk-1c', src: '/assets/furniture/standing-desk-right-front.png', x: 39.9, y: 55.2, h: 98 },
+  // Desk cluster - front left
+  { id: 'desk-2a', src: '/assets/furniture/standing-desk-left-rear.png', x: 31.4, y: 64.8, h: 96 },
+  { id: 'desk-2b', src: '/assets/furniture/standing-desk-left-front.png', x: 35.4, y: 67.5, h: 98 },
+  { id: 'desk-2c', src: '/assets/furniture/standing-desk-right-front.png', x: 27.9, y: 70.0, h: 98 },
+  // Desk cluster - right
+  { id: 'desk-3a', src: '/assets/furniture/standing-desk-left-rear.png', x: 59.0, y: 73.7, h: 96 },
+  { id: 'desk-3b', src: '/assets/furniture/standing-desk-left-front.png', x: 62.6, y: 76.0, h: 98 },
+  { id: 'desk-3c', src: '/assets/furniture/standing-desk-right-front.png', x: 55.4, y: 78.7, h: 98 },
+  { id: 'desk-3d', src: '/assets/furniture/standing-desk-right-rear.png', x: 66.6, y: 71.1, h: 96 },
+  // Coffee machine & cabinet
+  { id: 'coffee', src: '/assets/appliances/coffee-off.png', x: 78.5, y: 50.2, h: 50, clickable: true, label: "Coffee Machine" },
+  { id: 'filing', src: '/assets/furniture/filling-closed.png', x: 45.0, y: 56.5, h: 54, clickable: true, label: "Filing Cabinet" },
+  // Plants & printer
+  { id: 'plant-1', src: '/assets/decoration/monstera-plant.png', x: 91.9, y: 64.7, h: 68 },
+  { id: 'plant-2', src: '/assets/decoration/snake-plant.png', x: 43.2, y: 37.9, h: 60 },
+  { id: 'plant-3', src: '/assets/decoration/monstera-plant.png', x: 60.2, y: 80.4, h: 68 },
+  { id: 'printer', src: '/assets/decoration/printer-working.png', x: 85.4, y: 56.8, h: 66, clickable: true, label: "Office Printer" },
+];
+
+const DESK_SPOTS = {
+  lead_pm:        { x: 38.8, y: 43.6, facing: 'front-left',  zIndex: 30 },
+  fs_coder_1:     { x: 38.5, y: 55.2, facing: 'rear-left',   zIndex: 58 },
+  fs_coder_2:     { x: 48.9, y: 52.9, facing: 'rear-right',  zIndex: 70 },
+  sec_auditor:    { x: 26.9, y: 59.2, facing: 'front-left',  zIndex: 40 },
+  motion_editor:  { x: 25.8, y: 71.0, facing: 'rear-left',   zIndex: 85 },
+  mkt_publisher:  { x: 37.9, y: 68.2, facing: 'rear-right',  zIndex: 85 },
+  ops_scraper:    { x: 55.2, y: 66.8, facing: 'front-left',  zIndex: 55 },
+  growth_analyst: { x: 68.7, y: 66.2, facing: 'front-right', zIndex: 55 },
+};
+
+const ACTIVITY_SPOTS = {
+  door:    { x: 67.5, y: 48.9, facing: 'front-right' },
+  coffee:  { x: 73.5, y: 56.7, facing: 'rear-left' },
+  water:   { x: 53.3, y: 46.6, facing: 'rear-left' },
+  filing:  { x: 47.8, y: 57.6, facing: 'front-right' },
+  printer: { x: 81.0, y: 63.0, facing: 'rear-left' },
+};
+
+const WAYPOINTS = [
+  { id: 'W-door',      x: 67.5, y: 48.9, connections: ['W-door-2', 'W-door-3'] },
+  { id: 'W-door-2',    x: 64.0, y: 46.6, connections: ['W-door', 'W-water-1', 'W-new-6'] },
+  { id: 'W-door-3',    x: 69.9, y: 50.8, connections: ['W-door', 'W-coffee-1', 'W-spot-10', 'W-new-7'] },
+  { id: 'W-water-1',   x: 53.3, y: 46.6, connections: ['W-door-2', 'W-water-2', 'W-spot-5'] },
+  { id: 'W-water-2',   x: 56.0, y: 47.7, connections: ['W-water-1', 'W-door-2', 'W-new-10'] },
+  { id: 'W-spot-6',    x: 38.8, y: 43.6, connections: ['W-spot-4', 'W-water-1'] },
+  { id: 'W-spot-4',    x: 38.5, y: 55.2, connections: ['W-spot-6', 'W-spot-5', 'W-spot-3', 'W-filing'] },
+  { id: 'W-spot-5',    x: 48.9, y: 52.9, connections: ['W-spot-4', 'W-water-1', 'W-filing', 'W-spot-9'] },
+  { id: 'W-filing',    x: 47.8, y: 57.6, connections: ['W-spot-4', 'W-spot-5', 'W-spot-9', 'W-new-4'] },
+  { id: 'W-spot-3',    x: 26.9, y: 59.2, connections: ['W-spot-4', 'W-spot-1'] },
+  { id: 'W-spot-1',    x: 25.8, y: 71.0, connections: ['W-spot-3', 'W-spot-2'] },
+  { id: 'W-spot-2',    x: 37.9, y: 68.2, connections: ['W-spot-1', 'W-spot-4', 'W-spot-7'] },
+  { id: 'W-spot-9',    x: 55.2, y: 66.8, connections: ['W-filing', 'W-spot-5', 'W-spot-7', 'W-spot-10'] },
+  { id: 'W-spot-10',   x: 68.7, y: 66.2, connections: ['W-spot-9', 'W-spot-8', 'W-door-3', 'W-coffee-1'] },
+  { id: 'W-spot-7',    x: 52.7, y: 78.8, connections: ['W-spot-9', 'W-spot-2', 'W-spot-8'] },
+  { id: 'W-spot-8',    x: 65.9, y: 75.8, connections: ['W-spot-7', 'W-spot-10', 'W-new-22'] },
+  { id: 'W-coffee-1',  x: 73.5, y: 56.7, connections: ['W-door-3', 'W-coffee-2', 'W-spot-10'] },
+  { id: 'W-coffee-2',  x: 76.2, y: 58.4, connections: ['W-coffee-1', 'W-printer'] },
+  { id: 'W-printer',   x: 81.0, y: 63.0, connections: ['W-coffee-2'] },
+  { id: 'W-new-4',     x: 44.3, y: 63.3, connections: ['W-filing'] },
+  { id: 'W-new-6',     x: 57.0, y: 52.2, connections: ['W-door-2'] },
+  { id: 'W-new-7',     x: 63.9, y: 46.8, connections: ['W-door-3'] },
+  { id: 'W-new-10',    x: 55.6, y: 49.2, connections: ['W-water-2'] },
+  { id: 'W-new-22',    x: 76.3, y: 70.5, connections: ['W-spot-8'] },
+];
+
+// --- BFS Waypoint Pathfinding -------------------------------------------
+function findPath(fromX, fromY, toX, toY) {
+  let startWp = WAYPOINTS[0], bestStartDist = Infinity;
+  for (const wp of WAYPOINTS) {
+    const d = (wp.x - fromX)**2 + (wp.y - fromY)**2;
+    if (d < bestStartDist) { bestStartDist = d; startWp = wp; }
+  }
+  let endWp = WAYPOINTS[0], bestEndDist = Infinity;
+  for (const wp of WAYPOINTS) {
+    const d = (wp.x - toX)**2 + (wp.y - toY)**2;
+    if (d < bestEndDist) { bestEndDist = d; endWp = wp; }
+  }
+  if (startWp.id === endWp.id) return [{ x: toX, y: toY }];
+
+  const byId = new Map(WAYPOINTS.map(w => [w.id, w]));
+  const queue = [{ id: startWp.id, path: [startWp] }];
+  const visited = new Set([startWp.id]);
+  let found = null;
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current.id === endWp.id) { found = current.path; break; }
+    const node = byId.get(current.id);
+    for (const nextId of (node?.connections || [])) {
+      if (!visited.has(nextId) && byId.has(nextId)) {
+        visited.add(nextId);
+        queue.push({ id: nextId, path: [...current.path, byId.get(nextId)] });
+      }
+    }
+  }
+  const result = (found || [startWp]).map(w => ({ x: w.x, y: w.y }));
+  result.push({ x: toX, y: toY });
+  return result;
+}
+
+// Direction based on movement vector
+function getDirection(dx, dy) {
+  if (dy < 0 && dx >= 0)  return 'front-left';
+  if (dy < 0 && dx < 0)   return 'front-right';
+  if (dy >= 0 && dx >= 0) return 'rear-left';
+  return 'front-right';
+}
+
+// --- Actor state machine -----------------------------------------------
+const actors = new Map();
+Object.keys(DESK_SPOTS).forEach(empId => {
+  const spot = DESK_SPOTS[empId];
+  actors.set(empId, {
+    id: empId,
+    x: spot.x,
+    y: spot.y,
+    deskX: spot.x,
+    deskY: spot.y,
+    facing: spot.facing,
+    deskFacing: spot.facing,
+    deskZIndex: spot.zIndex,
+    status: 'IDLE',
+    path: [],
+    activity: null,      // 'walking-to-coffee', 'drinking-coffee', 'walking-to-water', etc.
+    activityTimer: 0,
+    nextBreakTick: 10 + Math.random() * 20, // seconds until idle break
+    bubble: null,
+  });
+});
+
+// Setup DOM elements
+const room = document.getElementById("office-room");
+room.style.backgroundImage = `url(${ROOM_ASSETS.day})`;
+
+// Render furniture
+FURNITURE.forEach(item => {
+  const el = document.createElement("div");
+  el.className = "furniture-item" + (item.clickable ? " clickable" : "");
+  el.style.left = item.x + "%";
+  el.style.top = item.y + "%";
+  el.style.zIndex = Math.round(item.y);
+  if (item.label) el.title = item.label;
+
+  const img = document.createElement("img");
+  img.src = item.src;
+  img.style.height = item.h + "px";
+  el.appendChild(img);
+  room.appendChild(el);
+});
+
+const INDO_NAMES = {
+  lead_pm:        { name: "Budi",  role: "Lead PM" },
+  fs_coder_1:     { name: "Eko",   role: "Dev 1" },
+  fs_coder_2:     { name: "Rian",  role: "Dev 2" },
+  sec_auditor:    { name: "Agus",  role: "QA/Sec" },
+  motion_editor:  { name: "Dimas", role: "Media" },
+  mkt_publisher:  { name: "Siti",  role: "Mkt" },
+  ops_scraper:    { name: "Bayu",  role: "Scout" },
+  growth_analyst: { name: "Dewi",  role: "Growth" },
+};
+
+// Render characters
+const charElements = new Map();
+actors.forEach((actor, empId) => {
+  const el = document.createElement("div");
+  el.className = "character";
+  el.style.left = actor.x + "%";
+  el.style.top = actor.y + "%";
+  el.style.zIndex = actor.deskZIndex;
+
+  const shadow = document.createElement("div");
+  shadow.className = "char-shadow";
+  el.appendChild(shadow);
+
+  const img = document.createElement("img");
+  img.className = "char-sprite";
+  img.src = `/assets/sprites/${empId}/${actor.facing}.png`;
+  el.appendChild(img);
+
+  // Indonesian name label
+  const info = INDO_NAMES[empId] || { name: empId, role: "" };
+  const nametag = document.createElement("div");
+  nametag.className = "char-nametag";
+  nametag.innerHTML = `${info.name}<span class="tag-role">(${info.role})</span>`;
+  el.appendChild(nametag);
+
+  const bubbleWrap = document.createElement("div");
+  bubbleWrap.className = "bubble-container";
+  bubbleWrap.style.display = "none";
+  el.appendChild(bubbleWrap);
+
+  el.onclick = () => { selectEmployee(empId); };
+  room.appendChild(el);
+  charElements.set(empId, { el, img, bubbleWrap, nametag });
+});
+
+// --- Walking & animation loop ------------------------------------------
+const SPEED = 0.08; // % per frame
+let lastTick = performance.now();
+
+function updateActors() {
+  const now = performance.now();
+  const dt = (now - lastTick) / 1000;
+  lastTick = now;
+
+  actors.forEach(actor => {
+    const { el, img, bubbleWrap } = charElements.get(actor.id);
+
+    // 1. Walking along waypoints
+    if (actor.path.length > 0) {
+      const target = actor.path[0];
+      const dx = target.x - actor.x;
+      const dy = target.y - actor.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist <= SPEED) {
+        actor.x = target.x;
+        actor.y = target.y;
+        actor.path.shift();
+      } else {
+        actor.x += (dx / dist) * SPEED;
+        actor.y += (dy / dist) * SPEED;
+        actor.facing = getDirection(dx, dy);
+      }
+
+      img.className = "char-sprite char-sway";
+      el.style.zIndex = Math.round(actor.y);
+    } else {
+      // Arrived at destination
+      img.className = "char-sprite";
+      if (actor.activity === 'to-coffee') {
+        actor.activity = 'drinking-coffee';
+        actor.activityTimer = 6;
+        actor.bubble = '/assets/effects/need-coffee.png';
+        actor.facing = ACTIVITY_SPOTS.coffee.facing;
+      } else if (actor.activity === 'to-water') {
+        actor.activity = 'drinking-water';
+        actor.activityTimer = 5;
+        actor.bubble = '/assets/effects/glass-water.png';
+        actor.facing = ACTIVITY_SPOTS.water.facing;
+      } else if (actor.activity === 'to-printer') {
+        actor.activity = 'inspecting-printer';
+        actor.activityTimer = 5;
+        actor.bubble = '/assets/effects/star.png';
+        actor.facing = ACTIVITY_SPOTS.printer.facing;
+      } else if (actor.activity === 'returning') {
+        actor.activity = null;
+        actor.bubble = null;
+        actor.facing = actor.deskFacing;
+        el.style.zIndex = actor.deskZIndex;
+      } else if (actor.status === 'WORKING') {
+        actor.facing = actor.deskFacing;
+        actor.bubble = '/assets/effects/typing.png';
+        img.className = "char-sprite char-typing";
+        el.style.zIndex = actor.deskZIndex;
+      } else {
+        // Normal at desk
+        actor.facing = actor.deskFacing;
+        el.style.zIndex = actor.deskZIndex;
+      }
+    }
+
+    // 2. Activity timers (drinking coffee / water)
+    if (actor.activityTimer > 0) {
+      actor.activityTimer -= dt;
+      if (actor.activityTimer <= 0) {
+        // Return to desk
+        actor.activity = 'returning';
+        actor.bubble = null;
+        actor.path = findPath(actor.x, actor.y, actor.deskX, actor.deskY);
+      }
+    }
+
+    // 3. Idle wandering trigger
+    if (actor.status === 'IDLE' && !actor.activity && actor.path.length === 0) {
+      actor.nextBreakTick -= dt;
+      if (actor.nextBreakTick <= 0) {
+        actor.nextBreakTick = 25 + Math.random() * 35; // next break in 25-60s
+        const roll = Math.random();
+        if (roll < 0.35) {
+          sendOnActivity(actor.id, 'coffee');
+        } else if (roll < 0.7) {
+          sendOnActivity(actor.id, 'water');
+        }
+      }
+    }
+
+    // Update sprite image and position
+    img.src = `/assets/sprites/${actor.id}/${actor.facing}.png`;
+    el.style.left = actor.x + "%";
+    el.style.top = actor.y + "%";
+
+    // Update bubble
+    if (actor.activity === 'drinking-coffee') {
+      bubbleWrap.style.display = "flex";
+      bubbleWrap.innerHTML = `<img src="/assets/effects/need-coffee.png" class="effect-img"><span class="speech-pill">☕ Ngopi dulu...</span>`;
+    } else if (actor.activity === 'drinking-water') {
+      bubbleWrap.style.display = "flex";
+      bubbleWrap.innerHTML = `<img src="/assets/effects/glass-water.png" class="effect-img"><span class="speech-pill">💧 Minum air...</span>`;
+    } else if (actor.activity === 'inspecting-printer') {
+      bubbleWrap.style.display = "flex";
+      bubbleWrap.innerHTML = `<img src="/assets/effects/star.png" class="effect-img"><span class="speech-pill">🖨️ Cek dokumen...</span>`;
+    } else if (actor.status === 'WORKING') {
+      bubbleWrap.style.display = "flex";
+      const shortTask = actor.taskTitle ? `: ${actor.taskTitle.slice(0, 16)}…` : '...';
+      bubbleWrap.innerHTML = `<img src="/assets/effects/typing.png" class="effect-img"><span class="speech-pill working">⚡ Lagi Ngoding${shortTask}</span>`;
+    } else if (actor.status === 'WAITING_REVIEW') {
+      bubbleWrap.style.display = "flex";
+      bubbleWrap.innerHTML = `<span class="speech-pill review">✋ Butuh Approval!</span>`;
+    } else if (actor.status === 'PAUSED_RAM') {
+      bubbleWrap.style.display = "flex";
+      bubbleWrap.innerHTML = `<span class="speech-pill paused">⏸️ Di-Pause (RAM Penuh)</span>`;
+    } else if (actor.status === 'IDLE') {
+      if (actor.path.length > 0) {
+        bubbleWrap.style.display = "none";
+      } else {
+        bubbleWrap.style.display = "flex";
+        bubbleWrap.innerHTML = `<span class="speech-pill" style="opacity:0.8;font-size:9px">💤 Siap Tugas</span>`;
+      }
+    } else {
+      bubbleWrap.style.display = "none";
+    }
+  });
+
+  requestAnimationFrame(updateActors);
+}
+requestAnimationFrame(updateActors);
+
+function sendOnActivity(empId, kind) {
+  const actor = actors.get(empId);
+  if (!actor || actor.status === 'WORKING') return;
+  const dest = ACTIVITY_SPOTS[kind];
+  if (!dest) return;
+  actor.activity = `to-${kind}`;
+  actor.bubble = null;
+  actor.path = findPath(actor.x, actor.y, dest.x, dest.y);
+}
+
+// Day / Night mode toggle
+let isNight = false;
+document.getElementById("mode-toggle").onclick = () => {
+  isNight = !isNight;
+  room.style.backgroundImage = `url(${isNight ? ROOM_ASSETS.night : ROOM_ASSETS.day})`;
+  document.getElementById("mode-toggle").textContent = isNight ? "☀️ Day Mode" : "🌙 Night Mode";
+};
+
+// --- State sync & sidebar ----------------------------------------------
+let state = null;
+let selectedEmp = null;
+
+function selectEmployee(empId) {
+  selectedEmp = empId;
+  actors.forEach((a, id) => {
+    const el = charElements.get(id).el;
+    if (id === empId) el.classList.add("selected");
+    else el.classList.remove("selected");
+  });
+  renderSidebar();
+}
+
+function applyState(next) {
+  state = next;
+
+  // Header governor stats
+  const ram = next.ram || {};
+  const dot = document.getElementById("gov-dot");
+  dot.className = "dot " + (ram.level === "ok" ? "ok" : (ram.level === "warn" ? "warn" : "crit"));
+  document.getElementById("gov-ram").textContent = `RAM ${ram.ram_pct ? ram.ram_pct.toFixed(0) : "--"}%`;
+
+  const warn = ram.thresholds?.warn || 70;
+  const crit = ram.thresholds?.critical || 82;
+  const used = ram.ram_used_gb ? ram.ram_used_gb.toFixed(1) : "-";
+  const tot = ram.ram_total_gb ? ram.ram_total_gb.toFixed(1) : "-";
+  const src = ram.ram_source || "unknown";
+  document.getElementById("gov-line").textContent =
+    `${used}/${tot}GB (${src}) load ${ram.load1?.toFixed(2) || "-"}/${ram.cores || "-"}c · ${ram.level || "ok"} (warn ${warn}%, crit ${crit}%)`;
+
+  // Update actors status
+  (next.employees || []).forEach(emp => {
+    const actor = actors.get(emp.id);
+    if (!actor) return;
+    const prevStatus = actor.status;
+    actor.status = emp.status;
+    actor.currentTaskId = emp.current_task_id;
+    const t = (next.tasks || []).find(x => x.id === emp.current_task_id);
+    actor.taskTitle = t ? t.title : "";
+
+    // If just started working and was away from desk, path back immediately
+    if (emp.status === 'WORKING' && prevStatus !== 'WORKING') {
+      actor.activity = null;
+      actor.path = findPath(actor.x, actor.y, actor.deskX, actor.deskY);
+    }
+  });
+
+  renderSidebar();
+}
+
+function renderSidebar() {
+  if (!state) return;
+
+  // Employee roster
+  const list = document.getElementById("emp-list");
+  list.innerHTML = "";
+  document.getElementById("emp-count").textContent = state.employees.length;
+
+  state.employees.forEach(emp => {
+    const card = document.createElement("div");
+    card.className = "emp-card" + (selectedEmp === emp.id ? " selected" : "");
+    card.onclick = () => { selectEmployee(emp.id); };
+
+    const indo = INDO_NAMES[emp.id] || { name: emp.name, role: emp.role };
+    const head = document.createElement("div");
+    head.className = "emp-head";
+    head.innerHTML = `<span class="emp-name">${indo.name} <span style="font-size:10px;color:var(--sub)">(${emp.id})</span></span>` +
+                     `<span class="status-pill ${emp.status}">${emp.status}</span>`;
+    card.appendChild(head);
+
+    const role = document.createElement("div");
+    role.className = "emp-role";
+    role.textContent = `${indo.role} · ${emp.department}`;
+    card.appendChild(role);
+
+    if (emp.current_task_id) {
+      const task = document.createElement("div");
+      task.className = "emp-task";
+      task.textContent = `task: ${emp.current_task_id}`;
+      card.appendChild(task);
+    }
+
+    // Action buttons when selected
+    if (selectedEmp === emp.id) {
+      const actions = document.createElement("div");
+      actions.className = "emp-actions";
+
+      // Direct Approval & Revision buttons
+      if (emp.status === 'WAITING_REVIEW') {
+        const approveBtn = document.createElement("button");
+        approveBtn.className = "btn";
+        approveBtn.style.background = "#238636";
+        approveBtn.style.color = "#fff";
+        approveBtn.style.borderColor = "#2ea043";
+        approveBtn.style.fontWeight = "600";
+        approveBtn.textContent = "✓ Setujui (Approve)";
+        approveBtn.onclick = (e) => { e.stopPropagation(); sendReview("approve", emp.id, emp.current_task_id); };
+        actions.appendChild(approveBtn);
+
+        const reviseBtn = document.createElement("button");
+        reviseBtn.className = "btn";
+        reviseBtn.style.background = "#8957e5";
+        reviseBtn.style.color = "#fff";
+        reviseBtn.style.borderColor = "#a371f7";
+        reviseBtn.style.fontWeight = "600";
+        reviseBtn.textContent = "↺ Minta Revisi";
+        reviseBtn.onclick = (e) => {
+          e.stopPropagation();
+          const notes = prompt("Catatan revisi untuk " + indo.name + ":");
+          if (notes) sendReview("revise", emp.id, emp.current_task_id, notes);
+        };
+        actions.appendChild(reviseBtn);
+      }
+
+      // Animation triggers (coffee / water)
+      if (emp.status === 'IDLE') {
+        const coffeeBtn = document.createElement("button");
+        coffeeBtn.className = "btn";
+        coffeeBtn.textContent = "☕ Ngopi";
+        coffeeBtn.onclick = (e) => { e.stopPropagation(); sendOnActivity(emp.id, 'coffee'); };
+        actions.appendChild(coffeeBtn);
+
+        const waterBtn = document.createElement("button");
+        waterBtn.className = "btn";
+        waterBtn.textContent = "💧 Minum Air";
+        waterBtn.onclick = (e) => { e.stopPropagation(); sendOnActivity(emp.id, 'water'); };
+        actions.appendChild(waterBtn);
+      }
+
+      // Control actions (SIGSTOP/SIGCONT/Kill)
+      if (emp.active_pid) {
+        if (emp.status === "WORKING") {
+          const btn = document.createElement("button");
+          btn.className = "btn";
+          btn.textContent = "Pause (SIGSTOP)";
+          btn.onclick = (e) => { e.stopPropagation(); sendControl("pause", emp.id); };
+          actions.appendChild(btn);
+        } else if (emp.status === "PAUSED_RAM") {
+          const btn = document.createElement("button");
+          btn.className = "btn";
+          btn.textContent = "Resume (SIGCONT)";
+          btn.onclick = (e) => { e.stopPropagation(); sendControl("resume", emp.id); };
+          actions.appendChild(btn);
+        }
+
+        const killBtn = document.createElement("button");
+        killBtn.className = "btn danger";
+        killBtn.textContent = "Kill";
+        killBtn.onclick = (e) => { e.stopPropagation(); sendControl("kill", emp.id); };
+        actions.appendChild(killBtn);
+      }
+
+      card.appendChild(actions);
+    }
+
+    list.appendChild(card);
+  });
+
+  // Pipeline box
+  const pipeBox = document.getElementById("pipeline-box");
+  const p = state.pipeline;
+  if (!p) {
+    pipeBox.innerHTML = '<span style="color:var(--sub)">No pipelines recorded.</span>';
+  } else {
+    let html = `<div style="margin-bottom:8px"><strong>${p.pipeline.name}</strong> ` +
+               `<span class="status-pill ${p.pipeline.status}">${p.pipeline.status}</span></div>`;
+    p.steps.forEach(step => {
+      html += `<div class="pipeline-step">` +
+              `<span class="step-num">${step.step_order}.</span>` +
+              `<span class="step-emp">${step.assigned_to}</span>` +
+              `<span style="color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px">${step.title}</span>` +
+              `<span class="step-status ${step.status}">${step.status}</span>` +
+              `</div>`;
+    });
+    pipeBox.innerHTML = html;
+  }
+
+  // Events list
+  const evBox = document.getElementById("event-list");
+  evBox.innerHTML = "";
+  (state.events || []).slice(0, 6).forEach(ev => {
+    const item = document.createElement("div");
+    item.className = "event-item";
+    const emp = ev.employee_id ? `<strong>${ev.employee_id}</strong>: ` : "";
+    item.innerHTML = `${emp}<span>${ev.kind}</span> · <span style="color:var(--text)">${ev.message || ""}</span>`;
+    evBox.appendChild(item);
+  });
+}
+
+async function sendReview(verdict, empId, taskId, notes = "") {
+  try {
+    const res = await fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: verdict, employee: empId, task_id: taskId, notes }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert(`Review gagal: ${data.reason || data.message}`);
+    }
+  } catch (err) {
+    alert(`Review request error: ${err}`);
+  }
+}
+
+async function sendControl(action, empId) {
+  try {
+    const res = await fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, employee: empId }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert(`Control failed: ${data.reason || data.message}`);
+    }
+  } catch (err) {
+    alert(`Control request error: ${err}`);
+  }
+}
+
+// Clock
+setInterval(() => {
+  const d = new Date();
+  document.getElementById("clock").textContent = d.toTimeString().split(" ")[0];
+}, 1000);
+
+// SSE stream setup
+function connectSSE() {
+  const badge = document.getElementById("sse-badge");
+  const es = new EventSource("/events");
+  es.addEventListener("state", e => {
+    try {
+      applyState(JSON.parse(e.data));
+      badge.textContent = "SSE: live";
+      badge.style.color = "var(--working)";
+    } catch (err) {
+      console.error(err);
+    }
+  });
+  es.onerror = () => {
+    badge.textContent = "SSE: retry";
+    badge.style.color = "var(--paused)";
+    es.close();
+    setTimeout(connectSSE, 2000);
+  };
+}
+connectSSE();
+</script>
+
+</body>
+</html>

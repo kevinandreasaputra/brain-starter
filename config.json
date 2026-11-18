@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "root": "auto",
+  "displayName": "Brain",
+  "harness": {
+    "adapter": "opencode",
+    "model": "",
+    "binary": "opencode",
+    "run_args": [
+      "run",
+      "--format",
+      "json",
+      "--auto"
+    ],
+    "session_flag": "--session",
+    "model_flag": "--model",
+    "agy_binary": "agy",
+    "timeout_sec": 1800
+  },
+  "governor": {
+    "ram_warn_pct": 70,
+    "ram_critical_pct": 82,
+    "max_concurrent_heavy": 1,
+    "max_concurrent_light": 2,
+    "load_per_core_warn": 1.5,
+    "poll_ms": 2000,
+    "sample_cache_ms": 1500
+  },
+  "ui": {
+    "port": 8766,
+    "poll_ms": 1500
+  },
+  "cdp": {
+    "port": 9222,
+    "chromium_bin": "/usr/bin/chromium",
+    "flags": [
+      "--headless=new",
+      "--no-sandbox",
+      "--single-process",
+      "--no-zygote",
+      "--disable-gpu",
+      "--disable-software-rasterizer",
+      "--disable-dev-shm-usage",
+      "--renderer-process-limit=1",
+      "--js-flags=--max-old-space-size=128",
+      "--disable-background-networking",
+      "--disable-default-apps",
+      "--disable-extensions",
+      "--disable-sync",
+      "--disable-translate",
+      "--metrics-recording-only",
+      "--mute-audio",
+      "--no-first-run",
+      "--disable-blink-features=AutomationControlled",
+      "--disable-automation",
+      "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
+    ],
+    "idle_kill_sec": 300
+  },
+  "indexer": {
+    "chunk_chars": 4000,
+    "max_file_kb": 512,
+    "max_chunks_per_file": 64
+  },
+  "init": {
+    "max_skill_names": 8,
+    "max_tool_names": 8,
+    "max_tokens_hint": 400
+  }
+}
