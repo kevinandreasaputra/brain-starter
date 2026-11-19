@@ -1,0 +1,15 @@
+{
+  "task_id": "onboarding-bootstrap",
+  "project_dir": "C:\\Users\\Dennis\\Documents\\brain-starter",
+  "goal": "Bootstrap the brain workspace on Windows: Python, brain CLI, MCP wiring, selftest green",
+  "done": "Installed Python 3.12.10 via winget; brain init + reindex (15 chunks); brain install (MCP config written, PATH link via shim fallback); added ~/.local/bin to user PATH; fixed 4 Windows-portability bugs (cp1252 console output, symlink privilege fallback in core/install.py, select-on-pipes WinError 10093, repo_to_tool \\U path escape); selftest 61/61 PASS; 3 failure entries vaulted; opencode mcp list shows 'brain connected'",
+  "next_steps": "Optional: enable Windows Developer Mode for real symlinks; run tools/git_sync.py --dry-run then commit the Windows-compat fixes; restart shells to pick up PATH",
+  "files": [
+    "brain.py",
+    "core/install.py",
+    "tools/repo_to_tool.py"
+  ],
+  "pct_context": 40,
+  "updated_at": "2026-11-19T11:19:51Z",
+  "created_at": "2026-11-19T11:19:51Z"
+}

@@ -49,6 +49,45 @@ def mcp_entry(brain_py: Path) -> dict:
     return {"type": "local", "command": [sys.executable, str(brain_py), "mcp"]}
 
 
+def _launches(path: Path, brain_py: Path) -> bool:
+    """True when ``path`` exists and runs ``brain_py`` (symlink or shim text)."""
+    if path.is_symlink():
+        try:
+            return path.resolve() == brain_py
+        except OSError:
+            return False
+    if path.is_file():
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            return False
+        # the sh shim rewrites the path with forward slashes for MSYS2
+        return str(brain_py) in text or str(brain_py).replace("\\", "/") in text
+    return False
+
+
+def _write_windows_shims(bin_path: Path, brain_py: Path) -> list[str]:
+    """Launcher files for a machine without symlink privileges (no Developer Mode).
+
+    * ``brain.cmd`` — what cmd.exe / PowerShell resolve on PATH.
+    * ``brain``     — shebang script for Git Bash / MSYS2 (same path as the symlink).
+    """
+    py = sys.executable
+    cmd_shim = bin_path / "brain.cmd"
+    cmd_shim.write_text(
+        f'@echo off\r\n"{py}" "{brain_py}" %*\r\n', encoding="utf-8")
+    sh_shim = bin_path / "brain"
+    sh_shim.write_text(
+        "#!/bin/sh\n"
+        f'exec "{py.replace(chr(92), "/")}" "{str(brain_py).replace(chr(92), "/")}" "$@"\n',
+        encoding="utf-8")
+    try:
+        sh_shim.chmod(0o755)
+    except OSError:
+        pass
+    return [str(cmd_shim), str(sh_shim)]
+
+
 def _merge_opencode(config_path: Path, entry: dict, force: bool,
                     write: bool = True) -> dict:
     """Return {config, config_action, backup}; writes only when something changed."""
@@ -124,8 +163,14 @@ def install(bin_dir=None, client: str = "opencode", config_path=None,
     }
 
     # --- plan what would happen (shared by dry-run and real run)
-    if target.is_symlink() and target.resolve() == brain_py:
-        link_action = "unchanged"
+    cmd_shim = bin_path / "brain.cmd"
+    if _launches(target, brain_py):
+        # already wired (symlink, or a shim whose text points at brain.py)
+        if (os.name == "nt" and not target.is_symlink()
+                and not _launches(cmd_shim, brain_py)):
+            link_action = "created"          # sh shim present but brain.cmd missing
+        else:
+            link_action = "unchanged"
     elif target.exists() or target.is_symlink():
         if not force:
             raise ValueError(f"{target} already exists; re-run with --force to replace it")
@@ -133,6 +178,9 @@ def install(bin_dir=None, client: str = "opencode", config_path=None,
     else:
         link_action = "created"
     result["link"] = link_action
+    if os.name == "nt":
+        result["note"] = ("without symlink privileges this writes brain.cmd + brain "
+                          "shims instead of a symlink")
     result["on_path"] = str(bin_path) in os.environ.get("PATH", "").split(os.pathsep)
     result["mcp_entry"] = entry
 
@@ -146,10 +194,20 @@ def install(bin_dir=None, client: str = "opencode", config_path=None,
 
     brain_py.chmod(0o755)
     bin_path.mkdir(parents=True, exist_ok=True)
-    if link_action == "replaced":
+    if link_action in ("created", "replaced") and (
+            target.exists() or target.is_symlink()):
         target.unlink()
     if link_action in ("created", "replaced"):
-        os.symlink(brain_py, target)
+        try:
+            os.symlink(brain_py, target)
+        except OSError as exc:
+            if os.name != "nt":
+                raise
+            # no symlink privilege (Windows without Developer Mode/admin):
+            # fall back to launcher shims that invoke brain.py directly
+            result["shims"] = _write_windows_shims(bin_path, brain_py)
+            result["link"] = "shim"
+            result["symlink_error"] = str(exc)
     return result
 
 

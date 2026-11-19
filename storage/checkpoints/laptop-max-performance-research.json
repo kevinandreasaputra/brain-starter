@@ -1,0 +1,22 @@
+{
+  "task_id": "laptop-max-performance-research",
+  "project_dir": "brain-starter",
+  "goal": "Identify ASUS X415MA/N4020 specs and produce safe max-performance tuning toolkit",
+  "done": "Researched and delivered full plan. Created laptop-tuning/ folder with 10 files: README.md, set_pl1_9w.bat, set_pl1_10w.bat, set_pl1_10w_locked.bat, restore_stock.bat, read_current_msr.bat, fix_power_plan.ps1, install_autostart.ps1, uninstall_autostart.ps1, ThrottleStop_setup.md. Verified all .bat files are clean ASCII (smart quotes break RW-Everything). No system settings changed yet - scripts are ready for user to run as admin.",
+  "next_steps": "User to run baseline benchmark, then set_pl1_9w.bat as admin, verify temps/power in HWiNFO; optionally install autostart and ThrottleStop.",
+  "files": [
+    "laptop-tuning/README.md",
+    "laptop-tuning/set_pl1_9w.bat",
+    "laptop-tuning/set_pl1_10w.bat",
+    "laptop-tuning/set_pl1_10w_locked.bat",
+    "laptop-tuning/restore_stock.bat",
+    "laptop-tuning/read_current_msr.bat",
+    "laptop-tuning/fix_power_plan.ps1",
+    "laptop-tuning/install_autostart.ps1",
+    "laptop-tuning/uninstall_autostart.ps1",
+    "laptop-tuning/ThrottleStop_setup.md"
+  ],
+  "pct_context": 48,
+  "updated_at": "2026-11-19T11:29:24Z",
+  "created_at": "2026-11-19T11:21:14Z"
+}

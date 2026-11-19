@@ -312,6 +312,9 @@ def render_wrapper(name: str, source: str, info: dict) -> str:
     entry_path = entry.get("path") or ""
     kind = entry.get("kind") or ""
     keywords = _keywords(info)
+    # a Windows path (C:\Users\...) inside the module docstring would be read
+    # as \UXXXXXXXX escapes and fail to compile — double the backslashes there
+    doc_source = source.replace("\\", "\\\\")
     metadata = {
         "name": name,
         "source": source,
@@ -327,7 +330,7 @@ def render_wrapper(name: str, source: str, info: dict) -> str:
     return f'''#!/usr/bin/env python3
 """Generated wrapper for {name}.
 
-Source:  {source}
+Source:  {doc_source}
 License: {info["license"]}
 Entry:   {entry_path or "(none detected)"}
 
@@ -347,8 +350,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-NAME = "{name}"
-SOURCE = "{source}"
+NAME = {name!r}
+SOURCE = {source!r}
 LICENSE = {info["license"]!r}
 ENTRY = {entry_path!r}
 KIND = {kind!r}

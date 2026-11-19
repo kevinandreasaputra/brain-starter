@@ -873,12 +873,16 @@ def cmd_selftest(args) -> int:
     results: list[tuple[str, bool, str]] = []
 
     def run(*argv, input_text=None, timeout=180):
+        # the child prints UTF-8 (box-drawing symbols); never decode it with
+        # the Windows locale codec (cp1252 raises on bytes like 0x81)
         return subprocess.run([sys.executable, brain, *argv], capture_output=True,
-                              text=True, env=env, input=input_text, timeout=timeout)
+                              text=True, encoding="utf-8", errors="replace",
+                              env=env, input=input_text, timeout=timeout)
 
     def run_tool(name, *tool_argv, timeout=120):
         return subprocess.run([sys.executable, str(ROOT / "tools" / name), *tool_argv],
-                              capture_output=True, text=True, env=env, timeout=timeout)
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env, timeout=timeout)
 
     def check(name, cond, detail=""):
         results.append((name, bool(cond), detail))
@@ -1236,7 +1240,8 @@ def cmd_selftest(args) -> int:
               and (tmp / "skills" / "selftest_tool" / "SKILL.md").is_file(),
               (r.stdout + r.stderr)[-300:])
         r = subprocess.run([sys.executable, str(wrapper), "--self-test"],
-                           capture_output=True, text=True, env=env, timeout=60)
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=env, timeout=60)
         check("generated wrapper self-test", r.returncode == 0 and "OK" in r.stdout,
               (r.stdout + r.stderr)[-200:])
         r = run("search", "selftest_tool", "--category", "tool", "--json")
@@ -1256,20 +1261,32 @@ def cmd_selftest(args) -> int:
               {"cdp_manager", "deep_research", "repo_to_tool"} <= names, str(sorted(names)))
 
         # 11. Phase 4: MCP stdio server
-        import select
+        import queue
+        import threading
 
         proc = subprocess.Popen([sys.executable, brain, "mcp"], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, env=env)
+                                text=True, encoding="utf-8", errors="replace", env=env)
+
+        # read stdout on a worker thread: select.select() only accepts sockets
+        # on Windows (WinError 10093), so a pipe cannot be polled there
+        lines: queue.Queue = queue.Queue()
+
+        def _pump():
+            for line in proc.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        threading.Thread(target=_pump, daemon=True).start()
 
         def rpc(payload, timeout=30):
             proc.stdin.write(json.dumps(payload) + "\n")
             proc.stdin.flush()
-            ready, _, _ = select.select([proc.stdout], [], [], timeout)
-            if not ready:
+            try:
+                line = lines.get(timeout=timeout)
+            except queue.Empty:
                 raise TimeoutError("no response from MCP server")
-            line = proc.stdout.readline()
-            if not line:
+            if line is None:
                 raise RuntimeError("MCP server closed stdout: " + proc.stderr.read()[-300:])
             return json.loads(line)
 
@@ -1449,8 +1466,13 @@ def cmd_selftest(args) -> int:
         except ValueError:
             installed = {}
         link = fake_bin / "brain"
-        check("install symlinks brain onto PATH",
-              r.returncode == 0 and link.is_symlink() and link.exists(),
+        cmd_shim = fake_bin / "brain.cmd"
+        # POSIX: a symlink; Windows without Developer Mode: brain + brain.cmd shims
+        linked = ((link.is_symlink() and link.exists())
+                  or (os.name == "nt" and link.is_file() and cmd_shim.is_file()
+                      and "brain.py" in link.read_text(encoding="utf-8", errors="ignore")))
+        check("install puts brain onto PATH",
+              r.returncode == 0 and linked,
               (r.stdout + r.stderr)[-300:])
 
         try:
@@ -1464,8 +1486,11 @@ def cmd_selftest(args) -> int:
               and "brain.py" in (entry.get("command") or [""])[-2],
               json.dumps(entry)[:240])
 
-        r = subprocess.run([str(link), "init"], capture_output=True, text=True,
-                           env=env, timeout=60)
+        # on Windows CreateProcess cannot exec an extensionless shebang script
+        # (WinError 193), so launch the brain.cmd shim through cmd.exe
+        launcher = (["cmd", "/c", str(cmd_shim)] if os.name == "nt" else [str(link)])
+        r = subprocess.run([*launcher, "init"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=env, timeout=60)
         check("installed brain runs from PATH",
               r.returncode == 0 and "BRAIN v" in r.stdout,
               (r.stdout + r.stderr)[-300:])
@@ -1485,7 +1510,8 @@ def cmd_selftest(args) -> int:
 
         office_proc = subprocess.Popen(
             [sys.executable, brain, "office", "--port", "0", "--no-open", "--json"],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            encoding="utf-8", errors="replace", env=env,
         )
         try:
             line = office_proc.stdout.readline()
@@ -1759,7 +1785,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _force_utf8_stdio() -> None:
+    """Windows consoles default to cp1252; our output is full of box-drawing
+    and math symbols (⟦, ↳, ·) that crash it. Re-bind to UTF-8, never failing
+    the CLI because a glyph is unencodable."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
+    _force_utf8_stdio()
     args = build_parser().parse_args(argv)
     code = args.func(args)
     if os.environ.get("BRAIN_TIMING"):
